@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ISBN Search - Book Lookup</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .nav-tabs {
+            display: flex;
+            background: #f5f5f5;
+            border-bottom: 2px solid #ddd;
+            padding: 0;
+        }
+
+        .nav-tabs button {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            background: transparent;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 500;
+            color: #666;
+            transition: all 0.3s;
+        }
+
+        .nav-tabs button:hover {
+            background: #e0e0e0;
+        }
+
+        .nav-tabs button.active {
+            background: white;
+            color: #667eea;
+            border-bottom: 3px solid #667eea;
+            margin-bottom: -2px;
+        }
+
+        .content {
+            padding: 30px;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 25px;
+        }
+
+        .search-box input,
+        .search-box select {
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+
+        .search-box input:focus,
+        .search-box select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .search-box input {
+            flex: 1;
+        }
+
+        .search-box select {
+            padding: 12px;
+            min-width: 120px;
+        }
+
+        .search-box button {
+            padding: 12px 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+
+        .search-box button:hover {
+            background: #764ba2;
+        }
+
+        .search-box button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #667eea;
+            font-weight: 500;
+        }
+
+        .error {
+            background: #fee;
+            color: #c33;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+            border-left: 4px solid #c33;
+        }
+
+        .success {
+            background: #efe;
+            color: #3c3;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+            border-left: 4px solid #3c3;
+        }
+
+        .book-result {
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border-left: 5px solid #667eea;
+        }
+
+        .book-result h2 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 1.5em;
+        }
+
+        .book-result p {
+            margin: 8px 0;
+            line-height: 1.6;
+            color: #555;
+        }
+
+        .book-result .label {
+            font-weight: 600;
+            color: #667eea;
+            display: inline-block;
+            min-width: 120px;
+        }
+
+        .isbn-breakdown {
+            background: #f0f4ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 25px 0;
+            border: 2px solid #667eea;
+        }
+
+        .isbn-breakdown h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+
+        .breakdown-parts {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .breakdown-part {
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #667eea;
+        }
+
+        .breakdown-part .part-title {
+            font-weight: 600;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .breakdown-part .part-example {
+            font-family: 'Courier New', monospace;
+            background: #f5f5f5;
+            padding: 8px;
+            border-radius: 3px;
+            margin: 8px 0;
+            font-size: 0.9em;
+        }
+
+        .breakdown-part .part-desc {
+            font-size: 0.95em;
+            color: #555;
+            line-height: 1.5;
+        }
+
+        .history-list {
+            display: grid;
+            gap: 15px;
+        }
+
+        .history-item {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+        }
+
+        .history-item .info {
+            flex: 1;
+        }
+
+        .history-item .search-term {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .history-item .timestamp {
+            font-size: 0.9em;
+            color: #999;
+        }
+
+        .history-item button {
+            padding: 8px 15px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background 0.3s;
+            white-space: nowrap;
+            margin-left: 10px;
+        }
+
+        .history-item button:hover {
+            background: #764ba2;
+        }
+
+        .empty-message {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+            font-size: 1.1em;
+        }
+
+        .clear-history-btn {
+            padding: 10px 20px;
+            background: #c33;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.95em;
+            transition: background 0.3s;
+            margin: 20px 0;
+        }
+
+        .clear-history-btn:hover {
+            background: #a22;
+        }
+
+        .info-section {
+            background: #f0f4ff;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            border: 2px solid #667eea;
+        }
+
+        .info-section h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .info-section p {
+            line-height: 1.6;
+            color: #555;
+            margin-bottom: 10px;
+        }
+
+        .debug-panel {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 20px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 2px solid #666;
+            display: none;
+        }
+
+        .debug-panel.show {
+            display: block;
+        }
+
+        .camera-upload-section {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f0f4ff;
+            border-radius: 8px;
+            border: 2px dashed #667eea;
+            text-align: center;
+        }
+
+        #cameraInput {
+            display: none;
+        }
+
+        .camera-btn {
+            padding: 12px 25px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+
+        .camera-btn:hover {
+            background: #764ba2;
+        }
+
+        .camera-preview {
+            margin-top: 15px;
+            max-width: 300px;
+            max-height: 300px;
+            border-radius: 5px;
+            display: none;
+        }
+
+        .book-cover {
+            float: left;
+            margin-right: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+            max-width: 150px;
+            height: auto;
+        }
+
+        .book-cover-placeholder {
+            float: left;
+            margin-right: 20px;
+            margin-bottom: 20px;
+            width: 150px;
+            height: 220px;
+            background: #e0e0e0;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #999;
+            font-size: 3em;
+        }
+
+        .book-result.has-cover {
+            overflow: auto;
+        }
+
+        .ocr-loading {
+            text-align: center;
+            padding: 15px;
+            color: #667eea;
+            font-weight: 500;
+        }
+
+        .debug-panel.show {
+            display: block;
+        }
+
+        .debug-panel h4 {
+            color: #4ec9b0;
+            margin-bottom: 10px;
+            margin-top: 0;
+        }
+
+        .debug-entry {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #444;
+        }
+
+        .debug-entry:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+            padding-bottom: 0;
+        }
+
+        .debug-label {
+            color: #ce9178;
+            font-weight: bold;
+        }
+
+        .debug-url {
+            color: #4ec9b0;
+            word-break: break-all;
+            background: #2d2d2d;
+            padding: 8px;
+            border-radius: 3px;
+            margin: 5px 0;
+        }
+
+        .debug-response {
+            color: #b5cea8;
+            background: #2d2d2d;
+            padding: 8px;
+            border-radius: 3px;
+            margin: 5px 0;
+            max-height: 150px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .debug-error {
+            color: #f48771;
+        }
+
+        .debug-success {
+            color: #6a9955;
+        }
+
+        .debug-btn {
+            padding: 8px 15px;
+            background: #3c3c3c;
+            color: #d4d4d4;
+            border: 1px solid #666;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9em;
+            transition: background 0.3s;
+            margin: 10px 0;
+        }
+
+        .debug-btn:hover {
+            background: #4c4c4c;
+        }
+
+        .debug-btn.active {
+            background: #667eea;
+            color: white;
+            border-color: #667eea;
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .search-box {
+                flex-direction: column;
+            }
+
+            .breakdown-parts {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-tabs {
+                flex-direction: column;
+            }
+
+            .history-item {
+                flex-direction: column;
+            }
+
+            .history-item button {
+                margin-left: 0;
+                margin-top: 10px;
+                width: 100%;
+            }
+
+            .debug-panel {
+                font-size: 0.85em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 ISBN Search</h1>
+            <p>Look up book details by ISBN, title, or author</p>
+        </div>
+
+        <div class="nav-tabs">
+            <button class="tab-btn active" data-tab="search">Search</button>
+            <button class="tab-btn" data-tab="history">History</button>
+        </div>
+
+        <div class="content">
+            <!-- Search Tab -->
+            <div id="search" class="tab-content active">
+                <div class="search-box">
+                    <select id="searchType">
+                        <option value="isbn">ISBN</option>
+                        <option value="title">Title</option>
+                        <option value="author">Author</option>
+                    </select>
+                    <input type="text" id="searchInput" placeholder="Enter ISBN, book title, or author name..." />
+                    <button onclick="performSearch()">Search</button>
+                </div>
+
+                <div class="camera-upload-section">
+                    <h3 style="margin-top: 0; color: #667eea;">📷 Scan ISBN from Photo</h3>
+                    <p style="margin: 10px 0; color: #666;">Take a photo or upload an image of a book's ISBN barcode</p>
+                    <input type="file" id="cameraInput" accept="image/*" capture="environment" />
+                    <button class="camera-btn" onclick="openCamera()">📸 Capture Photo</button>
+                    <img id="cameraPreview" class="camera-preview" />
+                    <div id="ocrStatus"></div>
+                </div>
+
+                <button class="debug-btn" onclick="toggleDebug()" id="debugToggle">🐛 Debug Mode</button>
+                <div id="debugPanel" class="debug-panel">
+                    <h4>🔍 Debug Information</h4>
+                    <div id="debugContent"></div>
+                    <button class="debug-btn" onclick="clearDebug()">Clear Debug Log</button>
+                </div>
+
+                <div id="searchResult"></div>
+
+                <!-- ISBN Breakdown Info -->
+                <div class="isbn-breakdown">
+                    <h3>📖 Understanding ISBN</h3>
+                    <p>ISBN (International Standard Book Number) is a unique identifier for books. There are two formats:</p>
+                    <div class="breakdown-parts">
+                        <div class="breakdown-part">
+                            <div class="part-title">ISBN-10</div>
+                            <div class="part-example">0-306-40615-2</div>
+                            <div class="part-desc">
+                                <strong>10 digits</strong> - Older format, still used for some books.
+                                <ul style="margin-left: 20px; margin-top: 8px;">
+                                    <li><strong>1st digit:</strong> Language/country</li>
+                                    <li><strong>2-7 digits:</strong> Publisher</li>
+                                    <li><strong>8-9 digits:</strong> Book title</li>
+                                    <li><strong>10th digit:</strong> Check digit</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="breakdown-part">
+                            <div class="part-title">ISBN-13</div>
+                            <div class="part-example">978-0-306-40615-9</div>
+                            <div class="part-desc">
+                                <strong>13 digits</strong> - Modern standard format.
+                                <ul style="margin-left: 20px; margin-top: 8px;">
+                                    <li><strong>1-3 digits:</strong> GS1 Prefix (978 or 979)</li>
+                                    <li><strong>4-9 digits:</strong> Registration Group & Publisher</li>
+                                    <li><strong>10-12 digits:</strong> Publisher-assigned title</li>
+                                    <li><strong>13th digit:</strong> Check digit</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="info-section">
+                    <h3>💡 Tips</h3>
+                    <p><strong>ISBN Search:</strong> Enter any ISBN-10 or ISBN-13 to find book details.</p>
+                    <p><strong>Title Search:</strong> Enter a partial or full book title to search.</p>
+                    <p><strong>Author Search:</strong> Enter an author's name to find their works.</p>
+                </div>
+            </div>
+
+            <!-- History Tab -->
+            <div id="history" class="tab-content">
+                <h2 style="margin-bottom: 20px; color: #333;">Search History</h2>
+                <button class="clear-history-btn" onclick="clearHistory()">Clear History</button>
+                <div id="historyList" class="history-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize
+        const API_BASE = 'https://openlibrary.org/search.json';
+        let debugMode = false;
+        let debugLogs = [];
+
+        // Debug functions
+        function toggleDebug() {
+            debugMode = !debugMode;
+            const debugPanel = document.getElementById('debugPanel');
+            const debugToggle = document.getElementById('debugToggle');
+            
+            if (debugMode) {
+                debugPanel.classList.add('show');
+                debugToggle.classList.add('active');
+                addDebugLog('Debug mode enabled');
+            } else {
+                debugPanel.classList.remove('show');
+                debugToggle.classList.remove('active');
+                addDebugLog('Debug mode disabled');
+            }
+        }
+
+        function addDebugLog(message, type = 'info', data = null) {
+            const timestamp = new Date().toLocaleTimeString();
+            const entry = { timestamp, message, type, data };
+            debugLogs.unshift(entry);
+            
+            // Keep only last 50 logs
+            if (debugLogs.length > 50) {
+                debugLogs = debugLogs.slice(0, 50);
+            }
+
+            if (debugMode) {
+                updateDebugPanel();
+            }
+
+            console.log(`[${timestamp}] ${message}`, data || '');
+        }
+
+        function updateDebugPanel() {
+            const debugContent = document.getElementById('debugContent');
+            let html = '';
+
+            debugLogs.forEach(log => {
+                const className = log.type === 'error' ? 'debug-error' : log.type === 'success' ? 'debug-success' : '';
+                html += `
+                    <div class="debug-entry">
+                        <div><span class="debug-label">[${log.timestamp}]</span> ${log.message}</div>
+                        ${log.data ? `<div class="debug-response">${JSON.stringify(log.data, null, 2)}</div>` : ''}
+                    </div>
+                `;
+            });
+
+            debugContent.innerHTML = html || '<div class="debug-error">No debug logs yet</div>';
+        }
+
+        function clearDebug() {
+            debugLogs = [];
+            updateDebugPanel();
+            addDebugLog('Debug log cleared');
+        }
+
+        // Camera and OCR functions
+        function openCamera() {
+            document.getElementById('cameraInput').click();
+        }
+
+        document.getElementById('cameraInput').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const imageData = event.target.result;
+                const preview = document.getElementById('cameraPreview');
+                preview.src = imageData;
+                preview.style.display = 'block';
+                
+                addDebugLog('Image selected, starting OCR analysis...');
+                performOCR(imageData);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        async function performOCR(imageData) {
+            const ocrStatus = document.getElementById('ocrStatus');
+            ocrStatus.innerHTML = '<div class="ocr-loading">🔍 Analyzing image with OCR...</div>';
+
+            try {
+                addDebugLog('Starting Tesseract.js OCR');
+                
+                const result = await Tesseract.recognize(imageData, 'eng', {
+                    logger: m => {
+                        if (m.status === 'recognizing') {
+                            const progress = Math.round(m.progress * 100);
+                            ocrStatus.innerHTML = `<div class="ocr-loading">🔍 Analyzing... ${progress}%</div>`;
+                            addDebugLog(`OCR progress: ${progress}%`);
+                        }
+                    }
+                });
+
+                const extractedText = result.data.text;
+                addDebugLog('OCR text extracted', 'success', { extractedText });
+
+                // Find ISBN pattern in extracted text
+                const isbnPattern = /\b(?:\d{9}[\dxX]|\d{13})\b/g;
+                const isbnMatches = extractedText.match(isbnPattern);
+
+                if (isbnMatches && isbnMatches.length > 0) {
+                    const foundISBN = isbnMatches[0];
+                    addDebugLog(`ISBN found in image: ${foundISBN}`, 'success');
+                    
+                    // Set search field and perform search
+                    document.getElementById('searchType').value = 'isbn';
+                    document.getElementById('searchInput').value = foundISBN;
+                    ocrStatus.innerHTML = `<div class="success">✓ ISBN found: <strong>${foundISBN}</strong></div>`;
+                    
+                    // Auto-perform search
+                    setTimeout(() => performSearch(), 500);
+                } else {
+                    addDebugLog('No ISBN pattern found in image', 'error', { extractedText });
+                    ocrStatus.innerHTML = `<div class="error">❌ No ISBN found in image. Text extracted: ${extractedText.substring(0, 100)}...</div>`;
+                }
+            } catch (error) {
+                addDebugLog(`OCR Error: ${error.message}`, 'error', { error: error.toString() });
+                ocrStatus.innerHTML = `<div class="error">❌ Error reading image: ${error.message}</div>`;
+            }
+        }
+
+        // Tab navigation
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const tabName = e.target.dataset.tab;
+                switchTab(tabName);
+            });
+        });
+
+        function switchTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Show selected tab
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+
+            // Load history when switching to history tab
+            if (tabName === 'history') {
+                displayHistory();
+            }
+        }
+
+        // ISBN validation regex
+        function isValidISBN(input) {
+            const cleanISBN = input.replace(/[-\s]/g, '');
+            // Must be exactly 10 or 13 digits
+            return /^\d{10}$/.test(cleanISBN) || /^\d{13}$/.test(cleanISBN);
+        }
+
+        // Search functionality
+        async function performSearch() {
+            let searchType = document.getElementById('searchType').value;
+            const searchInput = document.getElementById('searchInput').value.trim();
+            const resultDiv = document.getElementById('searchResult');
+
+            addDebugLog(`Starting search: type=${searchType}, term="${searchInput}"`);
+
+            if (!searchInput) {
+                resultDiv.innerHTML = '<div class="error">Please enter a search term.</div>';
+                addDebugLog('Search cancelled: empty input', 'error');
+                return;
+            }
+
+            // If user selected ISBN but input is not valid ISBN, default to title search
+            if (searchType === 'isbn' && !isValidISBN(searchInput)) {
+                addDebugLog(`Invalid ISBN format detected: "${searchInput}", switching to title search`, 'info');
+                searchType = 'title';
+            }
+
+            resultDiv.innerHTML = '<div class="loading">Searching...</div>';
+
+            try {
+                let results;
+                if (searchType === 'isbn') {
+                    results = await searchByISBN(searchInput);
+                } else if (searchType === 'title') {
+                    results = await searchByTitle(searchInput);
+                } else {
+                    results = await searchByAuthor(searchInput);
+                }
+
+                addDebugLog(`Search complete: found ${results.length} results`, 'success', { resultCount: results.length });
+
+                if (results && results.length > 0) {
+                    // Add to history
+                    addToHistory(searchType, searchInput);
+                    
+                    // Display first result
+                    displayBookResult(results[0], results);
+                    addDebugLog('Book result displayed');
+                } else {
+                    resultDiv.innerHTML = '<div class="error">No books found. Try a different search term.</div>';
+                    addDebugLog('No results found for search term', 'error');
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">Error: ${error.message}</div>`;
+                addDebugLog(`Search error: ${error.message}`, 'error', { error: error.toString() });
+            }
+        }
+
+        async function searchByISBN(isbn) {
+            const cleanISBN = isbn.replace(/[-\s]/g, '');
+            const url = `${API_BASE}?isbn=${cleanISBN}`;
+            addDebugLog('Calling ISBN API', 'info', { url, cleanISBN });
+            
+            try {
+                const response = await fetch(url);
+                addDebugLog(`API response status: ${response.status}`);
+                
+                const data = await response.json();
+                addDebugLog('API response received', 'success', { 
+                    docsCount: data.docs?.length || 0,
+                    numFound: data.numFound || 0
+                });
+                return data.docs || [];
+            } catch (error) {
+                addDebugLog(`ISBN API error: ${error.message}`, 'error', { error: error.toString() });
+                throw error;
+            }
+        }
+
+        async function searchByTitle(title) {
+            const url = `${API_BASE}?title=${encodeURIComponent(title)}&limit=10`;
+            addDebugLog('Calling Title API', 'info', { url, title });
+            
+            try {
+                const response = await fetch(url);
+                addDebugLog(`API response status: ${response.status}`);
+                
+                const data = await response.json();
+                addDebugLog('API response received', 'success', { 
+                    docsCount: data.docs?.length || 0,
+                    numFound: data.numFound || 0
+                });
+                return data.docs || [];
+            } catch (error) {
+                addDebugLog(`Title API error: ${error.message}`, 'error', { error: error.toString() });
+                throw error;
+            }
+        }
+
+        async function searchByAuthor(author) {
+            const url = `${API_BASE}?author=${encodeURIComponent(author)}&limit=10`;
+            addDebugLog('Calling Author API', 'info', { url, author });
+            
+            try {
+                const response = await fetch(url);
+                addDebugLog(`API response status: ${response.status}`);
+                
+                const data = await response.json();
+                addDebugLog('API response received', 'success', { 
+                    docsCount: data.docs?.length || 0,
+                    numFound: data.numFound || 0
+                });
+                return data.docs || [];
+            } catch (error) {
+                addDebugLog(`Author API error: ${error.message}`, 'error', { error: error.toString() });
+                throw error;
+            }
+        }
+
+        function displayBookResult(book, allResults) {
+            const resultDiv = document.getElementById('searchResult');
+            const isbn = book.isbn ? book.isbn[0] : 'N/A';
+            const isbnLength = typeof isbn === 'string' ? isbn.replace(/[-\s]/g, '').length : 0;
+            const isbnType = isbnLength === 13 ? 'ISBN-13' : isbnLength === 10 ? 'ISBN-10' : 'ISBN';
+
+            // Try to get cover image
+            const cleanISBN = isbn.toString().replace(/[-\s]/g, '');
+            const coverUrl = isbnLength > 0 ? `https://covers.openlibrary.org/b/isbn/${cleanISBN}-M.jpg` : null;
+
+            let html = `
+                <div class="book-result ${coverUrl ? 'has-cover' : ''}">
+            `;
+
+            if (coverUrl) {
+                html += `<img src="${coverUrl}" alt="${book.title}" class="book-cover" onerror="this.style.display='none'" />`;
+            } else {
+                html += `<div class="book-cover-placeholder">📖</div>`;
+            }
+
+            html += `
+                    <h2>${book.title}</h2>
+                    <p><span class="label">Author(s):</span> ${(book.author_name || ['Unknown']).join(', ')}</p>
+                    <p><span class="label">Publisher:</span> ${(book.publisher && book.publisher[0]) || 'Unknown'}</p>
+                    <p><span class="label">Year:</span> ${book.first_publish_year || 'Unknown'}</p>
+                    <p><span class="label">${isbnType}:</span> ${isbn}</p>
+                    <p><span class="label">Edition Count:</span> ${book.edition_count || 'N/A'}</p>
+                    <p><span class="label">Pages:</span> ${book.number_of_pages_median || 'N/A'}</p>
+                    <p><span class="label">First Published:</span> ${book.first_publish_year || 'Unknown'}</p>
+            `;
+
+            if (isbn !== 'N/A' && isbnLength > 0) {
+                html += `
+                    <div style="background: #fff3cd; padding: 15px; border-radius: 5px; margin-top: 15px; border-left: 4px solid #ffc107;">
+                        <strong>ISBN Format: ${isbnType}</strong>
+                        <p style="margin-top: 10px; font-family: 'Courier New', monospace; font-size: 1.1em; word-break: break-all;">${formatISBN(isbn.toString())}</p>
+                    </div>
+                `;
+            }
+
+            html += `</div>`;
+
+            if (allResults.length > 1) {
+                html += `<p style="color: #666; margin-top: 20px; text-align: center;">Found ${allResults.length} results. Showing the first match.</p>`;
+            }
+
+            resultDiv.innerHTML = html;
+        }
+
+        function formatISBN(isbn) {
+            const clean = isbn.replace(/[-\s]/g, '');
+            if (clean.length === 13) {
+                return `${clean.substring(0, 3)}-${clean.substring(3, 4)}-${clean.substring(4, 9)}-${clean.substring(9, 12)}-${clean.substring(12)}`;
+            } else if (clean.length === 10) {
+                return `${clean.substring(0, 1)}-${clean.substring(1, 4)}-${clean.substring(4, 9)}-${clean.substring(9)}`;
+            }
+            return isbn;
+        }
+
+        // History management
+        function addToHistory(type, term) {
+            let history = JSON.parse(localStorage.getItem('isbnSearchHistory') || '[]');
+            
+            const entry = {
+                id: Date.now(),
+                type: type,
+                term: term,
+                timestamp: new Date().toLocaleString()
+            };
+
+            history.unshift(entry);
+            
+            // Keep only last 50 searches
+            if (history.length > 50) {
+                history = history.slice(0, 50);
+            }
+
+            localStorage.setItem('isbnSearchHistory', JSON.stringify(history));
+        }
+
+        function displayHistory() {
+            const history = JSON.parse(localStorage.getItem('isbnSearchHistory') || '[]');
+            const historyList = document.getElementById('historyList');
+
+            if (history.length === 0) {
+                historyList.innerHTML = '<div class="empty-message">No search history yet. Start searching to build your history!</div>';
+                return;
+            }
+
+            let html = '';
+            history.forEach(item => {
+                const typeLabel = {
+                    'isbn': '🔢 ISBN',
+                    'title': '📖 Title',
+                    'author': '✍️ Author'
+                }[item.type];
+
+                html += `
+                    <div class="history-item">
+                        <div class="info">
+                            <div class="search-term">${typeLabel}: ${item.term}</div>
+                            <div class="timestamp">${item.timestamp}</div>
+                        </div>
+                        <button onclick="searchFromHistory(${item.id})">Search Again</button>
+                    </div>
+                `;
+            });
+
+            historyList.innerHTML = html;
+        }
+
+        function searchFromHistory(id) {
+            const history = JSON.parse(localStorage.getItem('isbnSearchHistory') || '[]');
+            const item = history.find(h => h.id === id);
+
+            if (item) {
+                // Switch to search tab
+                switchTab('search');
+                
+                // Set search values
+                document.getElementById('searchType').value = item.type;
+                document.getElementById('searchInput').value = item.term;
+
+                // Perform search
+                setTimeout(() => performSearch(), 100);
+            }
+        }
+
+        function clearHistory() {
+            if (confirm('Are you sure you want to clear all search history?')) {
+                localStorage.removeItem('isbnSearchHistory');
+                displayHistory();
+            }
+        }
+
+        // Allow Enter key to search
+        document.getElementById('searchInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+
+        // Fix tab switching bug
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const tabName = this.dataset.tab;
+                // Hide all tabs
+                document.querySelectorAll('.tab-content').forEach(tab => {
+                    tab.classList.remove('active');
+                });
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.remove('active');
+                });
+
+                // Show selected tab
+                document.getElementById(tabName).classList.add('active');
+                this.classList.add('active');
+
+                // Load history when switching to history tab
+                if (tabName === 'history') {
+                    displayHistory();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
